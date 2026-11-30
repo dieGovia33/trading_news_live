@@ -1,6 +1,8 @@
+import html
 import json
 import os
 import re
+import urllib.parse
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -51,9 +53,19 @@ def parse_ff_json(items, source_name):
         })
     return out
 
+def clean_xml_entities(xml_text):
+    # Reemplazar entidades HTML comunes (&nbsp;, &ndash;, etc.) por su caracter real antes de parsear XML
+    def repl(m):
+        ent = m.group(0)
+        if ent in ("&amp;", "&lt;", "&gt;", "&quot;", "&apos;"):
+            return ent
+        return html.unescape(ent)
+    return re.sub(r"&[a-zA-Z0-9#]+;", repl, xml_text)
+
 def parse_ff_xml(xml_text, source_name):
     out = []
-    root = ET.fromstring(xml_text)
+    safe_xml = clean_xml_entities(xml_text)
+    root = ET.fromstring(safe_xml)
     for ev in root.findall(".//event"):
         country = (ev.findtext("country") or "").strip().upper()
         if country != "USD":
@@ -64,8 +76,8 @@ def parse_ff_xml(xml_text, source_name):
             continue
         if "bank holiday" in title.lower():
             imp = "Holiday"
-        d_str = (ev.findtext("date") or "").strip()
-        t_str = (ev.findtext("time") or "").strip()
+        d_str = (ev.findtext("date") or "").strip()  # MM-DD-YYYY
+        t_str = (ev.findtext("time") or "").strip()  # e.g. 10:00am
         if not d_str:
             continue
         try:
@@ -91,8 +103,8 @@ def parse_ff_xml(xml_text, source_name):
 
 def fetch_fxstreet():
     now = datetime.now(timezone.utc)
-    start = (now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00Z")
-    end = (now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
+    start = urllib.parse.quote((now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00Z"), safe="")
+    end = urllib.parse.quote((now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z"), safe="")
     url = f"https://fxstreet.com{start}/{end}?volatilities=HIGH&countries=US"
     resp = get_url(url, extra_headers={
         "Accept": "application/json",
@@ -139,9 +151,11 @@ def main():
         ("https://faireconomy.media", "FF_JSON_NextWeek"),
     ]:
         try:
-            res = parse_ff_json(get_url(url).json(), label)
-            print(f"{label}: {len(res)} eventos")
-            events.extend(res)
+            txt = get_url(url).text
+            if txt.strip():
+                res = parse_ff_json(json.loads(txt), label)
+                print(f"{label}: {len(res)} eventos")
+                events.extend(res)
         except Exception as e:
             print(f"{label} error:", e)
 
