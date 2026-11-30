@@ -1,0 +1,31 @@
+name: Actualizar Noticias Economicas (Cada 24h)
+
+on:
+  schedule:
+    - cron: '15 0 * * *' # Una vez al dia a las 00:15 UTC
+  workflow_dispatch:     # Permite ejecutarlo manualmente desde la pestaña Actions
+
+permissions:
+  contents: write
+
+jobs:
+  update-news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Ejecutar script de noticias
+        run: python update_news.py
+
+      - name: Guardar news_combined.json en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@://github.com"
+          git add news_combined.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Actualizar noticias economicas" && git push)
