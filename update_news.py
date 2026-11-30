@@ -19,53 +19,11 @@ def to_ny_date(iso_str):
     dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
     return dt.astimezone(NY_TZ).strftime("%Y-%m-%d")
 
-def fetch_tradingview():
-    now = datetime.now(timezone.utc)
-    start = (now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00.000Z")
-    end = (now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59.000Z")
-    resp = requests.get(
-        "https://tradingview.com",
-        params={"from": start, "to": end, "countries": "US"},
-        headers={
-            "User-Agent": UA,
-            "Accept": "application/json",
-            "Origin": "https://tradingview.com",
-            "Referer": "https://tradingview.com/economic-calendar/"
-        },
-        timeout=25
-    )
-    resp.raise_for_status()
-    payload = resp.json()
-    items = payload.get("result", []) if isinstance(payload, dict) else (payload if isinstance(payload, list) else [])
-    out = []
-    for it in items:
-        if str(it.get("country", "")).upper() != "US":
-            continue
-        imp_num = int(it.get("importance", 0) or 0)
-        title = str(it.get("title", "")).strip()
-        is_holiday = "holiday" in title.lower()
-        if imp_num != 1 and not is_holiday:
-            continue
-        date_str = str(it.get("date", "")).strip()
-        if not title or not date_str:
-            continue
-        out.append({
-            "title": title,
-            "country": "USD",
-            "date": date_str,
-            "impact": "Holiday" if is_holiday else "High",
-            "forecast": str(it.get("forecast", "") if it.get("forecast") is not None else ""),
-            "previous": str(it.get("previous", "") if it.get("previous") is not None else ""),
-            "actual": str(it.get("actual", "") if it.get("actual") is not None else ""),
-            "source": "TradingView",
-        })
-    return out
-
 def fetch_fxstreet():
     now = datetime.now(timezone.utc)
     start = (now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00Z")
     end = (now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
-    url = f"https://fxstreet.com{start}/{end}"
+    url = "https://fxstreet.com" + start + "/" + end
     resp = requests.get(
         url,
         params={"volatilities": "HIGH", "countries": "US"},
@@ -101,6 +59,47 @@ def fetch_fxstreet():
         })
     return out
 
+def fetch_myfxbook_rss():
+    # Calendario XML oficial publico de Myfxbook (sin Cloudflare)
+    resp = requests.get(
+        "https://myfxbook.com",
+        headers={"User-Agent": UA},
+        timeout=25
+    )
+    resp.raise_for_status()
+    text = resp.text
+    out = []
+    for m in re.finditer(r"<event>(.*?)</event>", text, re.S | re.I):
+        ev = m.group(1)
+        def tag(t):
+            r = re.search(rf"<{t}[^>]*>(.*?)</{t}>", ev, re.S | re.I)
+            return re.sub(r"^<!\[CDATA\[|\]\]>$", "", r.group(1).strip()).strip() if r else ""
+        if tag("country").upper() not in ("UNITED STATES", "US", "USD"):
+            continue
+        imp = tag("impact").capitalize()
+        title = tag("title")
+        if imp != "High" and "holiday" not in title.lower():
+            continue
+        d_str = tag("date")  # e.g. 2026-12-01 15:00:00
+        if not d_str or not title:
+            continue
+        try:
+            dt = datetime.strptime(d_str[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            iso_date = dt.isoformat().replace("+00:00", "Z")
+        except Exception:
+            continue
+        out.append({
+            "title": title,
+            "country": "USD",
+            "date": iso_date,
+            "impact": "Holiday" if "holiday" in title.lower() else "High",
+            "forecast": tag("consensus"),
+            "previous": tag("previous"),
+            "actual": tag("actual"),
+            "source": "Myfxbook",
+        })
+    return out
+
 def main():
     events = []
 
@@ -114,18 +113,18 @@ def main():
             print("Prev file warning:", e)
 
     try:
-        res = fetch_tradingview()
-        print(f"TradingView: {len(res)} eventos")
-        events.extend(res)
-    except Exception as e:
-        print("TradingView error:", e)
-
-    try:
         res = fetch_fxstreet()
         print(f"FXStreet: {len(res)} eventos")
         events.extend(res)
     except Exception as e:
         print("FXStreet error:", e)
+
+    try:
+        res = fetch_myfxbook_rss()
+        print(f"Myfxbook: {len(res)} eventos")
+        events.extend(res)
+    except Exception as e:
+        print("Myfxbook error:", e)
 
     dedup = {}
     for ev in events:
