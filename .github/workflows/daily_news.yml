@@ -2,8 +2,8 @@ name: Actualizar Noticias Economicas (Cada 24h)
 
 on:
   schedule:
-    - cron: '15 0 * * *' # Una vez al dia a las 00:15 UTC
-  workflow_dispatch:     # Permite ejecutarlo manualmente desde la pestaña Actions
+    - cron: '15 0 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -13,12 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Configurar Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
-          python-version: '3.11'
+          python-version: '3.12'
+
+      - name: Instalar dependencias anti-bloqueo
+        run: pip install curl_cffi
 
       - name: Ejecutar script de noticias
         run: python update_news.py
