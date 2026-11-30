@@ -2,18 +2,26 @@ name: Actualizar Noticias Economicas (Cada 24h)
 
 on:
   schedule:
+    # GitHub Actions cron is UTC. Runs daily at 00:15 UTC.
     - cron: '15 0 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: daily-news-update
+  cancel-in-progress: false
+
 jobs:
   update-news:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Configurar Python
         uses: actions/setup-python@v6
@@ -21,14 +29,21 @@ jobs:
           python-version: '3.12'
 
       - name: Instalar dependencias
-        run: pip install requests
+        run: python -m pip install --upgrade requests
 
       - name: Ejecutar script de noticias
         run: python update_news.py
 
       - name: Guardar news_combined.json en el repositorio
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@://github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add news_combined.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Actualizar noticias economicas" && git push)
+          if git diff --cached --quiet; then
+            echo "No hay cambios en el calendario."
+            exit 0
+          fi
+          git commit -m "Actualizar noticias economicas"
+          git push
