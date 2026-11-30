@@ -20,8 +20,8 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Instalar dependencias anti-bloqueo
-        run: pip install curl_cffi
+      - name: Instalar dependencias
+        run: pip install requests
 
       - name: Ejecutar script de noticias
         run: python update_news.py
