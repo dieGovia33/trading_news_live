@@ -20,10 +20,8 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Instalar Playwright y Chromium
-        run: |
-          pip install playwright
-          playwright install chromium
+      - name: Instalar dependencias
+        run: pip install requests
 
       - name: Ejecutar script de noticias
         run: python update_news.py
