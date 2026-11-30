@@ -1,28 +1,23 @@
 import json
 import os
 import re
-import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+from curl_cffi import requests
 
 NY_TZ = ZoneInfo("America/New_York")
 OUT_FILE = "news_combined.json"
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    "Accept": "application/json, text/xml, application/xml, */*;q=0.9",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Cache-Control": "no-cache",
-}
-
-def fetch_bytes(url, extra_headers=None):
-    h = dict(HEADERS)
-    if extra_headers:
-        h.update(extra_headers)
-    req = urllib.request.Request(url, headers=h)
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return resp.read()
+def get_url(url, extra_headers=None):
+    resp = requests.get(
+        url,
+        impersonate="chrome",
+        headers=extra_headers or {},
+        timeout=30
+    )
+    resp.raise_for_status()
+    return resp
 
 def norm_title(t):
     s = re.sub(r"\([^)]*\)", "", str(t or "")).lower()
@@ -56,9 +51,9 @@ def parse_ff_json(items, source_name):
         })
     return out
 
-def parse_ff_xml(xml_bytes, source_name):
+def parse_ff_xml(xml_text, source_name):
     out = []
-    root = ET.fromstring(xml_bytes)
+    root = ET.fromstring(xml_text)
     for ev in root.findall(".//event"):
         country = (ev.findtext("country") or "").strip().upper()
         if country != "USD":
@@ -69,8 +64,8 @@ def parse_ff_xml(xml_bytes, source_name):
             continue
         if "bank holiday" in title.lower():
             imp = "Holiday"
-        d_str = (ev.findtext("date") or "").strip()  # MM-DD-YYYY
-        t_str = (ev.findtext("time") or "").strip()  # e.g. 10:00am
+        d_str = (ev.findtext("date") or "").strip()
+        t_str = (ev.findtext("time") or "").strip()
         if not d_str:
             continue
         try:
@@ -99,12 +94,12 @@ def fetch_fxstreet():
     start = (now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00Z")
     end = (now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
     url = f"https://fxstreet.com{start}/{end}?volatilities=HIGH&countries=US"
-    raw = fetch_bytes(url, extra_headers={
+    resp = get_url(url, extra_headers={
         "Accept": "application/json",
         "Referer": "https://fxstreet.com",
         "Origin": "https://fxstreet.com"
     })
-    data = json.loads(raw.decode("utf-8"))
+    data = resp.json()
     out = []
     for it in (data if isinstance(data, list) else []):
         if str(it.get("countryCode", "")).upper() != "US":
@@ -139,31 +134,28 @@ def main():
         except Exception as e:
             print("Prev file warning:", e)
 
-    # Fuente 1A: ForexFactory JSON (Esta semana y proxima)
     for url, label in [
         ("https://faireconomy.media", "FF_JSON_ThisWeek"),
         ("https://faireconomy.media", "FF_JSON_NextWeek"),
     ]:
         try:
-            res = parse_ff_json(json.loads(fetch_bytes(url).decode("utf-8")), label)
+            res = parse_ff_json(get_url(url).json(), label)
             print(f"{label}: {len(res)} eventos")
             events.extend(res)
         except Exception as e:
             print(f"{label} error:", e)
 
-    # Fuente 1B: ForexFactory XML oficial (respaldo directo si bloquean JSON)
     for url, label in [
         ("https://faireconomy.media", "FF_XML_ThisWeek"),
         ("https://faireconomy.media", "FF_XML_NextWeek"),
     ]:
         try:
-            res = parse_ff_xml(fetch_bytes(url), label)
+            res = parse_ff_xml(get_url(url).text, label)
             print(f"{label}: {len(res)} eventos")
             events.extend(res)
         except Exception as e:
             print(f"{label} error:", e)
 
-    # Fuente 2: FXStreet API
     try:
         res = fetch_fxstreet()
         print(f"FXStreet: {len(res)} eventos")
@@ -171,7 +163,6 @@ def main():
     except Exception as e:
         print("FXStreet error:", e)
 
-    # Deduplicar por dia NY + titulo normalizado
     dedup = {}
     for ev in events:
         try:
