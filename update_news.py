@@ -1,10 +1,9 @@
 import json
 import os
 import re
-import urllib.parse
-import urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+import requests
 
 NY_TZ = ZoneInfo("America/New_York")
 OUT_FILE = "news_combined.json"
@@ -22,17 +21,21 @@ def to_ny_date(iso_str):
 
 def fetch_tradingview():
     now = datetime.now(timezone.utc)
-    start = urllib.parse.quote((now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00.000Z"), safe="")
-    end = urllib.parse.quote((now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59.000Z"), safe="")
-    url = f"https://tradingview.com{start}&to={end}&countries=US"
-    req = urllib.request.Request(url, headers={
-        "User-Agent": UA,
-        "Accept": "application/json",
-        "Origin": "https://tradingview.com",
-        "Referer": "https://tradingview.com/economic-calendar/"
-    })
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
+    start = (now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00.000Z")
+    end = (now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59.000Z")
+    resp = requests.get(
+        "https://tradingview.com",
+        params={"from": start, "to": end, "countries": "US"},
+        headers={
+            "User-Agent": UA,
+            "Accept": "application/json",
+            "Origin": "https://tradingview.com",
+            "Referer": "https://tradingview.com/economic-calendar/"
+        },
+        timeout=25
+    )
+    resp.raise_for_status()
+    payload = resp.json()
     items = payload.get("result", []) if isinstance(payload, dict) else (payload if isinstance(payload, list) else [])
     out = []
     for it in items:
@@ -41,7 +44,6 @@ def fetch_tradingview():
         imp_num = int(it.get("importance", 0) or 0)
         title = str(it.get("title", "")).strip()
         is_holiday = "holiday" in title.lower()
-        # importance == 1 en TradingView equivale a Alto Impacto (3 toros / rojo)
         if imp_num != 1 and not is_holiday:
             continue
         date_str = str(it.get("date", "")).strip()
@@ -61,17 +63,22 @@ def fetch_tradingview():
 
 def fetch_fxstreet():
     now = datetime.now(timezone.utc)
-    start = urllib.parse.quote((now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00Z"), safe="")
-    end = urllib.parse.quote((now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z"), safe="")
-    url = f"https://fxstreet.com{start}/{end}?volatilities=HIGH&countries=US"
-    req = urllib.request.Request(url, headers={
-        "User-Agent": UA,
-        "Accept": "application/json",
-        "Referer": "https://fxstreet.com",
-        "Origin": "https://fxstreet.com"
-    })
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    start = (now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00Z")
+    end = (now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
+    url = f"https://fxstreet.com{start}/{end}"
+    resp = requests.get(
+        url,
+        params={"volatilities": "HIGH", "countries": "US"},
+        headers={
+            "User-Agent": UA,
+            "Accept": "application/json",
+            "Referer": "https://fxstreet.com",
+            "Origin": "https://fxstreet.com"
+        },
+        timeout=25
+    )
+    resp.raise_for_status()
+    data = resp.json()
     out = []
     for it in (data if isinstance(data, list) else []):
         if str(it.get("countryCode", "")).upper() != "US":
