@@ -2,8 +2,7 @@ import html
 import json
 import os
 import re
-import urllib.parse
-import xml.etree.ElementTree as ET
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from curl_cffi import requests
@@ -53,31 +52,29 @@ def parse_ff_json(items, source_name):
         })
     return out
 
-def clean_xml_entities(xml_text):
-    # Reemplazar entidades HTML comunes (&nbsp;, &ndash;, etc.) por su caracter real antes de parsear XML
-    def repl(m):
-        ent = m.group(0)
-        if ent in ("&amp;", "&lt;", "&gt;", "&quot;", "&apos;"):
-            return ent
-        return html.unescape(ent)
-    return re.sub(r"&[a-zA-Z0-9#]+;", repl, xml_text)
+def extract_tag(block, tag):
+    m = re.search(rf"<{tag}[^>]*>(.*?)</{tag}>", block, re.S | re.I)
+    if not m:
+        return ""
+    val = re.sub(r"^<!\[CDATA\[|\]\]>$", "", m.group(1).strip())
+    return html.unescape(val).strip()
 
 def parse_ff_xml(xml_text, source_name):
     out = []
-    safe_xml = clean_xml_entities(xml_text)
-    root = ET.fromstring(safe_xml)
-    for ev in root.findall(".//event"):
-        country = (ev.findtext("country") or "").strip().upper()
+    # Extraer bloque por bloque <event>...</event> sin depender de parser XML estricto
+    for m in re.finditer(r"<event>(.*?)</event>", xml_text, re.S | re.I):
+        ev = m.group(1)
+        country = extract_tag(ev, "country").upper()
         if country != "USD":
             continue
-        imp = (ev.findtext("impact") or "").strip()
-        title = (ev.findtext("title") or "").strip()
+        imp = extract_tag(ev, "impact")
+        title = extract_tag(ev, "title")
         if imp not in ("High", "Holiday") and "bank holiday" not in title.lower():
             continue
         if "bank holiday" in title.lower():
             imp = "Holiday"
-        d_str = (ev.findtext("date") or "").strip()  # MM-DD-YYYY
-        t_str = (ev.findtext("time") or "").strip()  # e.g. 10:00am
+        d_str = extract_tag(ev, "date")  # MM-DD-YYYY
+        t_str = extract_tag(ev, "time")  # e.g. 10:00am
         if not d_str:
             continue
         try:
@@ -94,24 +91,26 @@ def parse_ff_xml(xml_text, source_name):
             "country": "USD",
             "date": iso_date,
             "impact": imp,
-            "forecast": (ev.findtext("forecast") or "").strip(),
-            "previous": (ev.findtext("previous") or "").strip(),
-            "actual": (ev.findtext("actual") or "").strip(),
+            "forecast": extract_tag(ev, "forecast"),
+            "previous": extract_tag(ev, "previous"),
+            "actual": extract_tag(ev, "actual"),
             "source": source_name,
         })
     return out
 
 def fetch_fxstreet():
     now = datetime.now(timezone.utc)
-    start = urllib.parse.quote((now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00Z"), safe="")
-    end = urllib.parse.quote((now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z"), safe="")
+    start = (now - timedelta(days=3)).strftime("%Y-%m-%dT00:00:00Z")
+    end = (now + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
     url = f"https://fxstreet.com{start}/{end}?volatilities=HIGH&countries=US"
-    resp = get_url(url, extra_headers={
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         "Accept": "application/json",
         "Referer": "https://fxstreet.com",
         "Origin": "https://fxstreet.com"
     })
-    data = resp.json()
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
     out = []
     for it in (data if isinstance(data, list) else []):
         if str(it.get("countryCode", "")).upper() != "US":
