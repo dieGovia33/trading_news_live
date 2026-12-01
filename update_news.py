@@ -3,7 +3,7 @@
 
 Sources:
   1) PipAtlas calendar (current week; no key)
-  2) Optional secondary JSON calendar feed via FALLBACK_CALENDAR_URL (no manual title filters)
+  2) TradingView economic calendar API (date-range; US importance==1 or holiday)
 
 Output schema intentionally matches the Dashboard's existing news_combined.json.
 """
@@ -78,7 +78,7 @@ def classify_source_impact(impact_value=None, event_type=None):
     raw_type = str(event_type or "").strip().lower()
     if raw_impact == "holiday" or raw_type == "holiday":
         return "Holiday"
-    if raw_impact in ("high", "3", "3.0"):
+    if raw_impact in ("high", "1", "3", "3.0"):
         return "High"
     return None
 
@@ -160,57 +160,91 @@ def fetch_pipatlas(now=None):
     log.info("PipAtlas: %d qualifying events", len(results))
     return results
 
-def fetch_fxstreet(now=None):
-    """FXStreet public calendar API: US high-impact events."""
+
+def _is_tv_high_importance(importance_value):
+    if isinstance(importance_value, bool):
+        return False
+    if isinstance(importance_value, (int, float)):
+        return importance_value == 1
+    raw = str(importance_value or "").strip().lower()
+    return raw in ("1", "1.0", "high")
+
+
+def fetch_tradingview(now=None):
+    """TradingView economic calendar API: US events with importance==1 or 'holiday' in title."""
     start, end = date_window(now)
-    start_str = start.astimezone(UTC).strftime("%Y-%m-%dT00:00:00Z")
-    end_str = end.astimezone(UTC).strftime("%Y-%m-%dT23:59:59Z")
-    url = urlunparse((
-        "https",
-        "://fxstreet.com",
-        f"/en/api/v1/eventDates/{start_str}/{end_str}",
-        "",
-        "",
-        ""
-    ))
-    response = requests.get(
-        url,
-        params={"volatilities": "HIGH", "countries": "US"},
-        headers={
-            "User-Agent": UA,
-            "Accept": "application/json",
-            "Referer": "https://fxstreet.com",
-            "Origin": "https://fxstreet.com",
-        },
-        timeout=TIMEOUT,
-    )
+    start_utc = start.astimezone(UTC)
+    end_utc = end.astimezone(UTC)
+
+    url = "https://economic-calendar.tradingview.com/events"
+    params = {
+        "from": start_utc.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        "to": end_utc.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        "countries": "US",
+    }
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/124.0.0.0 Safari/537.36"
+        ),
+        "Accept": "application/json, text/plain, */*",
+        "Origin": "https://www.tradingview.com",
+        "Referer": "https://www.tradingview.com/economic-calendar/",
+    }
+
+    response = requests.get(url, params=params, headers=headers, timeout=TIMEOUT)
     response.raise_for_status()
-    rows = response.json()
+    payload = response.json()
+
+    if isinstance(payload, list):
+        rows = payload
+    elif isinstance(payload, dict):
+        rows = payload.get("result") or payload.get("events") or payload.get("data") or []
+    else:
+        raise ValueError("TradingView response had unexpected JSON structure")
+
     if not isinstance(rows, list):
-        raise ValueError("FXStreet response was not a JSON array")
+        raise ValueError("TradingView response has no events list")
 
     results = []
     for item in rows:
         if not isinstance(item, dict):
             continue
-        if str(item.get("countryCode", "")).strip().upper() != "US":
+        country = str(item.get("country") or item.get("countryCode") or "").strip().upper()
+        if country != "US":
             continue
-        if str(item.get("volatility", "")).strip().upper() != "HIGH":
+
+        title = str(item.get("title") or item.get("name") or "").strip()
+        if not title:
             continue
+
+        has_holiday_word = "holiday" in title.lower()
+        is_high = _is_tv_high_importance(item.get("importance"))
+        if not (is_high or has_holiday_word):
+            continue
+
+        date_value = item.get("date") or item.get("dateUtc") or item.get("timestamp")
+        dt = parse_datetime(date_value)
+        if not dt or not (start_utc <= dt < end_utc):
+            continue
+
+        impact = "Holiday" if has_holiday_word else "High"
         ev = make_event(
-            title=item.get("name"),
-            date_value=item.get("dateUtc"),
-            impact="High",
-            forecast=item.get("consensus"),
+            title=title,
+            date_value=date_value,
+            impact=impact,
+            forecast=item.get("forecast"),
             previous=item.get("previous"),
             actual=item.get("actual"),
-            source="FXStreet",
+            source="TradingView",
         )
         if ev:
             results.append(ev)
 
-    log.info("FXStreet: %d qualifying events", len(results))
+    log.info("TradingView: %d qualifying events", len(results))
     return results
+
 
 def fetch_fallback_json(now=None):
     """Optional secondary JSON source configured via FALLBACK_CALENDAR_URL."""
@@ -311,7 +345,7 @@ def main():
     start, end = date_window(now)
     log.info("Fetching calendar window %s through %s (NY)", start.date(), (end - timedelta(days=1)).date())
 
-    sources = [("PipAtlas", fetch_pipatlas), ("FXStreet", fetch_fxstreet)]
+    sources = [("PipAtlas", fetch_pipatlas), ("TradingView", fetch_tradingview)]
     if FALLBACK_URL:
         sources.append((FALLBACK_SOURCE_NAME, fetch_fallback_json))
 
