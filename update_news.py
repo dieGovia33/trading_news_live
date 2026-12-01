@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Build a USD high-impact/US bank-holiday calendar for Dashboard.html.
+"""Build a USD high-impact / bank-holiday calendar for Dashboard.html.
 
 Sources:
   1) PipAtlas calendar (current week; no key)
-  2) biquote calendar API (date-range; no key)
+  2) Optional secondary JSON calendar feed via FALLBACK_CALENDAR_URL (no manual title filters)
 
 Output schema intentionally matches the Dashboard's existing news_combined.json.
 """
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 from urllib.parse import urlunparse
+from zoneinfo import ZoneInfo
 import json
 import logging
 import os
@@ -20,6 +20,8 @@ import requests
 NY = ZoneInfo("America/New_York")
 UTC = timezone.utc
 OUT_FILE = os.getenv("NEWS_OUTPUT", "news_combined.json")
+FALLBACK_URL = os.getenv("FALLBACK_CALENDAR_URL", "").strip()
+FALLBACK_SOURCE_NAME = os.getenv("FALLBACK_SOURCE_NAME", "SecondaryFeed").strip() or "SecondaryFeed"
 UA = "TradingNewsLive/1.0 (economic-calendar updater; GitHub Actions)"
 TIMEOUT = 25
 
@@ -34,7 +36,7 @@ def monday_ny(dt=None):
 
 def date_window(dt=None, weeks_ahead=3):
     start = monday_ny(dt)
-    # Include current week and 3 following weeks (28 days, exclusive end).
+    # Include current week and following weeks (exclusive end).
     end = start + timedelta(days=7 * (weeks_ahead + 1))
     return start, end
 
@@ -70,12 +72,22 @@ def normalize_title(value):
     return re.sub(r"\s+", " ", text).strip()
 
 
-def is_holiday(title, impact=None, event_type=None):
-    words = f"{title or ''} {impact or ''} {event_type or ''}".lower()
-    return "holiday" in words or "bank holiday" in words or "public holiday" in words
+def classify_source_impact(impact_value=None, event_type=None):
+    """Return 'Holiday' or 'High' strictly from source-provided impact/type fields."""
+    raw_impact = str(impact_value or "").strip().lower()
+    raw_type = str(event_type or "").strip().lower()
+    if raw_impact == "holiday" or raw_type == "holiday":
+        return "Holiday"
+    if raw_impact in ("high", "3", "3.0"):
+        return "High"
+    return None
 
 
 def make_event(title, date_value, impact, forecast="", previous="", actual="", source=""):
+    if impact not in ("High", "Holiday"):
+        return None
+    if str(source or "").strip().lower() == "biquote":
+        return None
     dt = parse_datetime(date_value)
     if not title or not dt:
         return None
@@ -83,7 +95,7 @@ def make_event(title, date_value, impact, forecast="", previous="", actual="", s
         "title": str(title).strip(),
         "country": "USD",
         "date": dt.isoformat().replace("+00:00", "Z"),
-        "impact": "Holiday" if impact == "Holiday" else "High",
+        "impact": impact,
         "forecast": "" if forecast is None else str(forecast),
         "previous": "" if previous is None else str(previous),
         "actual": "" if actual is None else str(actual),
@@ -103,8 +115,7 @@ def request_json(url, params=None):
 
 
 def fetch_pipatlas(now=None):
-    """PipAtlas publishes a current-week calendar feed, not arbitrary week ranges."""
-    # Construct endpoint safely (no date concatenation into the hostname/path).
+    """PipAtlas calendar feed: take High and Holiday USD events as classified by source."""
     url = urlunparse(("https", "pipatlas.com", "/api/calendar", "", "", ""))
     payload = request_json(url)
     if not isinstance(payload, dict):
@@ -114,79 +125,122 @@ def fetch_pipatlas(now=None):
     rows = payload.get("events")
     if not isinstance(rows, list):
         raise ValueError("PipAtlas response has no events array")
+
     start, end = date_window(now)
+    start_utc = start.astimezone(UTC)
+    end_utc = end.astimezone(UTC)
+
     results = []
     for item in rows:
         if not isinstance(item, dict):
             continue
-        currency = str(item.get("currency", "")).upper()
-        impact = str(item.get("impact", "")).strip().lower()
+        currency = str(item.get("currency", "")).strip().upper()
+        classified = classify_source_impact(item.get("impact"), item.get("type"))
+        if classified is None:
+            continue
+        if currency not in ("USD", "ALL"):
+            continue
         title = str(item.get("name") or item.get("title") or "").strip()
         date_value = item.get("date") or item.get("timestamp")
         dt = parse_datetime(date_value)
-        holiday = is_holiday(title, impact)
-        if currency not in ("USD", "ALL") and not holiday:
+        if not dt or not (start_utc <= dt < end_utc):
             continue
-        if impact != "high" and not holiday:
-            continue
-        if not dt or not (start.astimezone(UTC) <= dt < end.astimezone(UTC)):
-            continue
-        ev = make_event(title, date_value, "Holiday" if holiday else "High", item.get("forecast"), item.get("previous"), item.get("actual"), "PipAtlas")
+        ev = make_event(
+            title=title,
+            date_value=date_value,
+            impact=classified,
+            forecast=item.get("forecast"),
+            previous=item.get("previous"),
+            actual=item.get("actual"),
+            source="PipAtlas",
+        )
         if ev:
             results.append(ev)
-    log.info("PipAtlas: %d qualifying events (current-week source)", len(results))
+
+    log.info("PipAtlas: %d qualifying events", len(results))
     return results
 
 
-def fetch_biquote(now=None):
-    """Biquote date-range calendar: high-impact US releases and holiday rows."""
+def fetch_fallback_json(now=None):
+    """Optional secondary JSON source configured via FALLBACK_CALENDAR_URL."""
+    if not FALLBACK_URL:
+        return []
+    payload = request_json(FALLBACK_URL)
+    if isinstance(payload, dict):
+        rows = payload.get("events") or payload.get("data") or []
+    elif isinstance(payload, list):
+        rows = payload
+    else:
+        raise ValueError("Fallback calendar response had unexpected JSON structure")
+    if not isinstance(rows, list):
+        raise ValueError("Fallback calendar response has no events list")
+
     start, end = date_window(now)
-    base_url = urlunparse(("https", "biquote.io", "/api/calendar", "", "", ""))
-    params_base = {
-        "countries": "US",
-        "from": start.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "to": end.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "limit": 500,
-    }
-    events = []
-    for params in ({**params_base, "importance": "high"}, {**params_base, "type": "holiday"}):
-        payload = request_json(base_url, params=params)
-        if not isinstance(payload, list):
-            raise ValueError("biquote response was not a JSON array")
-        for item in payload:
-            if not isinstance(item, dict):
-                continue
-            title = str(item.get("name") or item.get("title") or "").strip()
-            date_value = item.get("time") or item.get("date") or item.get("timestamp")
-            impact_text = str(item.get("importance") or item.get("impact") or "").lower()
-            event_type = str(item.get("type") or "").lower()
-            holiday = is_holiday(title, impact_text, event_type) or event_type == "holiday"
-            currency = str(item.get("currency") or item.get("countryCode") or item.get("country") or "").upper()
-            if currency not in ("USD", "US") and not holiday:
-                continue
-            if not holiday and impact_text not in ("high", "3", "3.0"):
-                continue
-            dt = parse_datetime(date_value)
-            if not dt or not (start.astimezone(UTC) <= dt < end.astimezone(UTC)):
-                continue
-            ev = make_event(title, date_value, "Holiday" if holiday else "High", item.get("forecast") or item.get("estimate"), item.get("previous"), item.get("actual"), "biquote")
-            if ev:
-                events.append(ev)
-    log.info("biquote: %d qualifying events (range source)", len(events))
-    return events
+    start_utc = start.astimezone(UTC)
+    end_utc = end.astimezone(UTC)
+
+    results = []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        currency = str(
+            item.get("currency") or item.get("countryCode") or item.get("country") or ""
+        ).strip().upper()
+        if currency not in ("USD", "US", "ALL"):
+            continue
+        classified = classify_source_impact(
+            item.get("impact") or item.get("importance"),
+            item.get("type"),
+        )
+        if classified is None:
+            continue
+        title = str(item.get("name") or item.get("title") or "").strip()
+        date_value = item.get("date") or item.get("time") or item.get("timestamp")
+        dt = parse_datetime(date_value)
+        if not dt or not (start_utc <= dt < end_utc):
+            continue
+        ev = make_event(
+            title=title,
+            date_value=date_value,
+            impact=classified,
+            forecast=item.get("forecast") or item.get("estimate"),
+            previous=item.get("previous"),
+            actual=item.get("actual"),
+            source=FALLBACK_SOURCE_NAME,
+        )
+        if ev:
+            results.append(ev)
+
+    log.info("%s: %d qualifying events", FALLBACK_SOURCE_NAME, len(results))
+    return results
+
+
+def purge_biquote_events(events):
+    """Ensure no legacy or injected biquote records ever survive."""
+    if not isinstance(events, list):
+        return []
+    cleaned = []
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        sources = [s.strip() for s in str(ev.get("source", "")).split("+") if s.strip()]
+        if any(s.lower() == "biquote" for s in sources):
+            continue
+        if ev.get("impact") not in ("High", "Holiday"):
+            continue
+        cleaned.append(ev)
+    return cleaned
 
 
 def deduplicate(events):
     """Deduplicate matching title/day in New York, merging populated numeric fields."""
     grouped = {}
-    for ev in events:
+    for ev in purge_biquote_events(events):
         day = ny_date(ev.get("date"))
         title_key = normalize_title(ev.get("title"))
         if not day or not title_key:
             continue
-        # Do not collapse distinct named holidays on the same date.
-        key_title = title_key
-        key = (day.isoformat(), key_title)
+        key = (day.isoformat(), title_key)
         if key not in grouped:
             grouped[key] = dict(ev)
         else:
@@ -194,9 +248,10 @@ def deduplicate(events):
             for field in ("forecast", "previous", "actual"):
                 if ev.get(field) not in (None, "") and existing.get(field) in (None, ""):
                     existing[field] = str(ev[field])
-            # Preserve source provenance if both feeds contributed.
+            if existing.get("impact") != "Holiday" and ev.get("impact") == "Holiday":
+                existing["impact"] = "Holiday"
             sources = set(str(existing.get("source", "")).split("+")) | set(str(ev.get("source", "")).split("+"))
-            existing["source"] = "+".join(sorted(s for s in sources if s))
+            existing["source"] = "+".join(sorted(s for s in sources if s and s.lower() != "biquote"))
     return sorted(grouped.values(), key=lambda ev: parse_datetime(ev["date"]) or datetime.max.replace(tzinfo=UTC))
 
 
@@ -204,25 +259,31 @@ def main():
     now = datetime.now(NY)
     start, end = date_window(now)
     log.info("Fetching calendar window %s through %s (NY)", start.date(), (end - timedelta(days=1)).date())
+
+    sources = [("PipAtlas", fetch_pipatlas)]
+    if FALLBACK_URL:
+        sources.append((FALLBACK_SOURCE_NAME, fetch_fallback_json))
+
     fetched = []
     successes = 0
-    for source_name, fetcher in (("PipAtlas", fetch_pipatlas), ("biquote", fetch_biquote)):
+    for source_name, fetcher in sources:
         try:
             rows = fetcher(now)
             fetched.extend(rows)
             successes += 1
         except Exception as exc:
             log.error("%s fetch failed: %s", source_name, exc)
+
     if successes == 0:
         raise RuntimeError("All calendar sources failed; refusing to overwrite output with empty data")
+
     final = deduplicate(fetched)
-    # No stale events from old JSON are carried forward; the output is rebuilt each run.
+    # Rebuild output cleanly without reusing any old or biquote events.
     with open(OUT_FILE, "w", encoding="utf-8") as file:
         json.dump(final, file, ensure_ascii=False, indent=2)
         file.write("\n")
-    log.info("Saved %d events to %s from %d/%d sources", len(final), OUT_FILE, successes, 2)
-    if successes < 2:
-        log.warning("Only one source succeeded this run; JSON is partial")
+
+    log.info("Saved %d events to %s from %d/%d sources", len(final), OUT_FILE, successes, len(sources))
 
 
 if __name__ == "__main__":
