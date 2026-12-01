@@ -160,6 +160,57 @@ def fetch_pipatlas(now=None):
     log.info("PipAtlas: %d qualifying events", len(results))
     return results
 
+def fetch_fxstreet(now=None):
+    """FXStreet public calendar API: US high-impact events."""
+    start, end = date_window(now)
+    start_str = start.astimezone(UTC).strftime("%Y-%m-%dT00:00:00Z")
+    end_str = end.astimezone(UTC).strftime("%Y-%m-%dT23:59:59Z")
+    url = urlunparse((
+        "https",
+        "://fxstreet.com",
+        f"/en/api/v1/eventDates/{start_str}/{end_str}",
+        "",
+        "",
+        ""
+    ))
+    response = requests.get(
+        url,
+        params={"volatilities": "HIGH", "countries": "US"},
+        headers={
+            "User-Agent": UA,
+            "Accept": "application/json",
+            "Referer": "https://fxstreet.com",
+            "Origin": "https://fxstreet.com",
+        },
+        timeout=TIMEOUT,
+    )
+    response.raise_for_status()
+    rows = response.json()
+    if not isinstance(rows, list):
+        raise ValueError("FXStreet response was not a JSON array")
+
+    results = []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("countryCode", "")).strip().upper() != "US":
+            continue
+        if str(item.get("volatility", "")).strip().upper() != "HIGH":
+            continue
+        ev = make_event(
+            title=item.get("name"),
+            date_value=item.get("dateUtc"),
+            impact="High",
+            forecast=item.get("consensus"),
+            previous=item.get("previous"),
+            actual=item.get("actual"),
+            source="FXStreet",
+        )
+        if ev:
+            results.append(ev)
+
+    log.info("FXStreet: %d qualifying events", len(results))
+    return results
 
 def fetch_fallback_json(now=None):
     """Optional secondary JSON source configured via FALLBACK_CALENDAR_URL."""
@@ -260,7 +311,7 @@ def main():
     start, end = date_window(now)
     log.info("Fetching calendar window %s through %s (NY)", start.date(), (end - timedelta(days=1)).date())
 
-    sources = [("PipAtlas", fetch_pipatlas)]
+    sources = [("PipAtlas", fetch_pipatlas), ("FXStreet", fetch_fxstreet)]
     if FALLBACK_URL:
         sources.append((FALLBACK_SOURCE_NAME, fetch_fallback_json))
 
