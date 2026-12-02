@@ -8,7 +8,9 @@ Sources:
 Output schema intentionally matches the Dashboard's existing news_combined.json.
 """
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlunparse
+from urllib.parse import urlunparse, quote
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from difflib import SequenceMatcher
 from zoneinfo import ZoneInfo
 import json
 import logging
@@ -23,7 +25,14 @@ OUT_FILE = os.getenv("NEWS_OUTPUT", "news_combined.json")
 FALLBACK_URL = os.getenv("FALLBACK_CALENDAR_URL", "").strip()
 FALLBACK_SOURCE_NAME = os.getenv("FALLBACK_SOURCE_NAME", "SecondaryFeed").strip() or "SecondaryFeed"
 UA = "TradingNewsLive/1.0 (economic-calendar updater; GitHub Actions)"
-TIMEOUT = 25
+TIMEOUT = 30
+FXSTREET_BASE_URL = "https://calendar-api.fxstreet.com/en/api/v1/eventDates"
+FXSTREET_HEADERS = {
+    "User-Agent": "Mozilla/5.0",
+    "Accept": "application/json",
+    "Origin": "https://www.fxstreet.com",
+    "Referer": "https://www.fxstreet.com/",
+}
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 log = logging.getLogger("news_updater")
@@ -246,6 +255,102 @@ def fetch_tradingview(now=None):
     return results
 
 
+
+def fxstreet_date_window(now=None):
+    """FXStreet range: seven days back through sixty days ahead, in UTC."""
+    current = now or datetime.now(UTC)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=UTC)
+    current = current.astimezone(UTC)
+    return current - timedelta(days=7), current + timedelta(days=60)
+
+
+def _fx_value(item, *keys):
+    lowered = {str(k).lower(): v for k, v in item.items()}
+    for key in keys:
+        value = lowered.get(key.lower())
+        if value is not None:
+            return value
+    return None
+
+
+def fetch_fxstreet(now=None):
+    """Fetch US high-impact occurrences from the FXStreet calendar API."""
+    start_utc, end_utc = fxstreet_date_window(now)
+    start_iso = start_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    end_iso = end_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    url = (
+        f"{FXSTREET_BASE_URL}/"
+        f"{quote(start_iso, safe='-:TZ')}/"
+        f"{quote(end_iso, safe='-:TZ')}"
+    )
+    params = {"volatilities": "HIGH", "countries": "US"}
+    response = requests.get(
+        url, params=params, headers=FXSTREET_HEADERS, timeout=TIMEOUT
+    )
+    response.raise_for_status()
+    payload = response.json()
+
+    if isinstance(payload, list):
+        rows = payload
+    elif isinstance(payload, dict):
+        rows = (
+            payload.get("eventDates") or payload.get("EventDates")
+            or payload.get("result") or payload.get("data")
+            or payload.get("events") or []
+        )
+    else:
+        raise ValueError("FXStreet response had unexpected JSON structure")
+    if not isinstance(rows, list):
+        raise ValueError("FXStreet response has no event dates list")
+
+    results = []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        country_code = str(
+            _fx_value(item, "CountryCode", "countryCode", "Country") or ""
+        ).strip().upper()
+        currency = str(
+            _fx_value(item, "CurrencySymbol", "currencySymbol", "Currency") or ""
+        ).strip().upper()
+        if country_code not in ("US", "USA") and currency not in ("USD", "$"):
+            continue
+
+        title = str(_fx_value(item, "Name", "name", "Title", "title") or "").strip()
+        date_value = _fx_value(item, "DateUtc", "dateUtc", "Date", "date")
+        dt = parse_datetime(date_value)
+        if not title or not dt or not (start_utc <= dt <= end_utc):
+            continue
+
+        event_type = str(
+            _fx_value(item, "EventTypeDescription", "eventTypeDescription", "Type", "type")
+            or ""
+        ).strip()
+        impact = (
+            "Holiday"
+            if "holiday" in title.lower() or "holiday" in event_type.lower()
+            else "High"
+        )
+        event = make_event(
+            title=title,
+            date_value=date_value,
+            impact=impact,
+            forecast=_fx_value(item, "Consensus", "consensus", "Forecast", "forecast"),
+            previous=_fx_value(item, "Previous", "previous"),
+            actual=_fx_value(item, "Actual", "actual"),
+            source="FXStreet",
+        )
+        if event:
+            results.append(event)
+
+    log.info(
+        "FXStreet: %d qualifying events (%s to %s UTC)",
+        len(results), start_iso, end_iso
+    )
+    return results
+
+
 def fetch_fallback_json(now=None):
     """Optional secondary JSON source configured via FALLBACK_CALENDAR_URL."""
     if not FALLBACK_URL:
@@ -317,58 +422,138 @@ def purge_biquote_events(events):
     return cleaned
 
 
+def _event_datetime_key(event):
+    dt = parse_datetime(event.get("date"))
+    if not dt:
+        return None
+    return dt.replace(microsecond=0).isoformat()
+
+
+def _titles_equivalent(left, right):
+    a = normalize_title(left)
+    b = normalize_title(right)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if min(len(a), len(b)) >= 8 and (a in b or b in a):
+        shorter, longer = (a, b) if len(a) <= len(b) else (b, a)
+        if len(shorter.split()) >= 2 and len(longer) - len(shorter) <= 24:
+            return True
+    return SequenceMatcher(None, a, b).ratio() >= 0.88
+
+
+def _merge_event(existing, incoming):
+    fields = ("forecast", "previous", "actual")
+    existing_score = sum(existing.get(field) not in (None, "") for field in fields)
+    incoming_score = sum(incoming.get(field) not in (None, "") for field in fields)
+    if incoming_score > existing_score:
+        preferred, secondary = dict(incoming), existing
+    else:
+        preferred, secondary = dict(existing), incoming
+
+    for field in fields:
+        if preferred.get(field) in (None, "") and secondary.get(field) not in (None, ""):
+            preferred[field] = str(secondary[field])
+    if preferred.get("impact") != "Holiday" and secondary.get("impact") == "Holiday":
+        preferred["impact"] = "Holiday"
+
+    source_names = set()
+    for record in (existing, incoming):
+        for name in str(record.get("source", "")).split("+"):
+            name = name.strip()
+            if name and name.lower() != "biquote":
+                source_names.add(name)
+    preferred["source"] = "+".join(sorted(source_names))
+    preferred["country"] = "USD"
+    return preferred
+
+
 def deduplicate(events):
-    """Deduplicate matching title/day in New York, merging populated numeric fields."""
-    grouped = {}
-    for ev in purge_biquote_events(events):
-        day = ny_date(ev.get("date"))
-        title_key = normalize_title(ev.get("title"))
-        if not day or not title_key:
+    """Deduplicate equivalent titles only when their UTC date/time is identical."""
+    unique = []
+    for event in purge_biquote_events(events):
+        timestamp_key = _event_datetime_key(event)
+        if not timestamp_key or not normalize_title(event.get("title")):
             continue
-        key = (day.isoformat(), title_key)
-        if key not in grouped:
-            grouped[key] = dict(ev)
-        else:
-            existing = grouped[key]
+
+        match_index = None
+        for index, existing in enumerate(unique):
+            if _event_datetime_key(existing) == timestamp_key and _titles_equivalent(
+                existing.get("title"), event.get("title")
+            ):
+                match_index = index
+                break
+
+        if match_index is None:
+            normalized = dict(event)
+            normalized["country"] = "USD"
+            normalized["source"] = str(normalized.get("source") or "Unknown")
             for field in ("forecast", "previous", "actual"):
-                if ev.get(field) not in (None, "") and existing.get(field) in (None, ""):
-                    existing[field] = str(ev[field])
-            if existing.get("impact") != "Holiday" and ev.get("impact") == "Holiday":
-                existing["impact"] = "Holiday"
-            sources = set(str(existing.get("source", "")).split("+")) | set(str(ev.get("source", "")).split("+"))
-            existing["source"] = "+".join(sorted(s for s in sources if s and s.lower() != "biquote"))
-    return sorted(grouped.values(), key=lambda ev: parse_datetime(ev["date"]) or datetime.max.replace(tzinfo=UTC))
+                normalized[field] = (
+                    "" if normalized.get(field) is None else str(normalized[field])
+                )
+            unique.append(normalized)
+        else:
+            unique[match_index] = _merge_event(unique[match_index], event)
+
+    return sorted(
+        unique,
+        key=lambda ev: parse_datetime(ev["date"]) or datetime.max.replace(tzinfo=UTC)
+    )
 
 
 def main():
-    now = datetime.now(NY)
-    start, end = date_window(now)
-    log.info("Fetching calendar window %s through %s (NY)", start.date(), (end - timedelta(days=1)).date())
+    now_utc = datetime.now(UTC)
+    start, end = date_window(now_utc.astimezone(NY))
+    log.info(
+        "Fetching calendar sources for %s through %s (NY)",
+        start.date(), (end - timedelta(days=1)).date()
+    )
 
-    sources = [("PipAtlas", fetch_pipatlas), ("TradingView", fetch_tradingview)]
+    sources = [
+        ("PipAtlas", fetch_pipatlas),
+        ("TradingView", fetch_tradingview),
+        ("FXStreet", fetch_fxstreet),
+    ]
     if FALLBACK_URL:
         sources.append((FALLBACK_SOURCE_NAME, fetch_fallback_json))
 
     fetched = []
     successes = 0
-    for source_name, fetcher in sources:
-        try:
-            rows = fetcher(now)
-            fetched.extend(rows)
-            successes += 1
-        except Exception as exc:
-            log.error("%s fetch failed: %s", source_name, exc)
+    failures = []
+
+    with ThreadPoolExecutor(max_workers=len(sources)) as executor:
+        future_to_name = {
+            executor.submit(fetcher, now_utc): source_name
+            for source_name, fetcher in sources
+        }
+        for future in as_completed(future_to_name):
+            source_name = future_to_name[future]
+            try:
+                rows = future.result()
+                fetched.extend(rows)
+                successes += 1
+                log.info("%s fetch completed: %d events", source_name, len(rows))
+            except Exception as exc:
+                failures.append(source_name)
+                log.error("%s fetch failed: %s", source_name, exc)
 
     if successes == 0:
-        raise RuntimeError("All calendar sources failed; refusing to overwrite output with empty data")
+        raise RuntimeError(
+            "All calendar sources failed; refusing to overwrite output with empty data"
+        )
 
     final = deduplicate(fetched)
-    # Rebuild output cleanly without reusing any old or biquote events.
     with open(OUT_FILE, "w", encoding="utf-8") as file:
         json.dump(final, file, ensure_ascii=False, indent=2)
         file.write("\n")
 
-    log.info("Saved %d events to %s from %d/%d sources", len(final), OUT_FILE, successes, len(sources))
+    log.info(
+        "Saved %d unique events to %s (%d/%d sources succeeded; failed: %s)",
+        len(final), OUT_FILE, successes, len(sources),
+        ", ".join(failures) if failures else "none"
+    )
 
 
 if __name__ == "__main__":
