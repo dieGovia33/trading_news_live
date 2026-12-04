@@ -36,7 +36,7 @@
     "impact": "High",
     "forecast": "54.5",
     "previous": "54.5",
-    "actual": "",
+    "actual": "55.8",
     "source": "FXStreet+TradingView"
   },
   {
@@ -174,7 +174,7 @@
     "country": "USD",
     "date": "2026-12-10T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "0.0",
     "previous": "0.4",
     "actual": "",
     "source": "FXStreet"
@@ -245,7 +245,7 @@
     "date": "2026-12-16T14:45:00Z",
     "impact": "High",
     "forecast": "",
-    "previous": "",
+    "previous": "53.8",
     "actual": "",
     "source": "FXStreet"
   },
@@ -375,7 +375,7 @@
     "date": "2027-01-06T15:00:00Z",
     "impact": "High",
     "forecast": "",
-    "previous": "",
+    "previous": "55.8",
     "actual": "",
     "source": "FXStreet"
   },
@@ -503,6 +503,16 @@
     "title": "Core Personal Consumption Expenditures - Price Index (MoM)",
     "country": "USD",
     "date": "2027-01-29T13:30:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "FXStreet"
+  },
+  {
+    "title": "ISM Manufacturing PMI",
+    "country": "USD",
+    "date": "2027-02-01T15:00:00Z",
     "impact": "High",
     "forecast": "",
     "previous": "",
