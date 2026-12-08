@@ -184,7 +184,7 @@
     "country": "USD",
     "date": "2026-12-10T13:30:00Z",
     "impact": "High",
-    "forecast": "0.0",
+    "forecast": "-0.1",
     "previous": "0.4",
     "actual": "",
     "source": "FXStreet"
@@ -234,7 +234,7 @@
     "country": "USD",
     "date": "2026-12-15T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "-0.1",
     "previous": "0.3",
     "actual": "",
     "source": "TradingView"
@@ -324,7 +324,7 @@
     "country": "USD",
     "date": "2026-12-23T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "0.2",
     "previous": "0.3",
     "actual": "",
     "source": "TradingView"
@@ -573,6 +573,26 @@
     "title": "ISM Services PMI",
     "country": "USD",
     "date": "2027-02-03T15:00:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "FXStreet"
+  },
+  {
+    "title": "Average Hourly Earnings (MoM)",
+    "country": "USD",
+    "date": "2027-02-05T13:30:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "FXStreet"
+  },
+  {
+    "title": "Nonfarm Payrolls",
+    "country": "USD",
+    "date": "2027-02-05T13:30:00Z",
     "impact": "High",
     "forecast": "",
     "previous": "",
