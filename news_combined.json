@@ -10,12 +10,12 @@
     "source": "TradingView"
   },
   {
-    "title": "Interest Rate",
+    "title": "Fed Interest Rate Decision",
     "country": "USD",
     "date": "2026-12-09T19:00:00Z",
     "impact": "High",
     "forecast": "4.25",
-    "previous": "4",
+    "previous": "4.0",
     "actual": "4.25",
     "source": "FXStreet+TradingView"
   },
@@ -37,7 +37,57 @@
     "forecast": "",
     "previous": "",
     "actual": "",
+    "source": "FXStreet+PipAtlas"
+  },
+  {
+    "title": "Interest Rate Projections - 1st year",
+    "country": "USD",
+    "date": "2026-12-09T19:00:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "4.1",
+    "actual": "4.6",
     "source": "FXStreet"
+  },
+  {
+    "title": "Interest Rate Projections - Current",
+    "country": "USD",
+    "date": "2026-12-09T19:00:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "4.1",
+    "actual": "4.1",
+    "source": "FXStreet"
+  },
+  {
+    "title": "Interest Rate Projections - Longer",
+    "country": "USD",
+    "date": "2026-12-09T19:00:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "3.2",
+    "actual": "3.4",
+    "source": "FXStreet"
+  },
+  {
+    "title": "Federal Funds Rate",
+    "country": "USD",
+    "date": "2026-12-09T19:00:00Z",
+    "impact": "High",
+    "forecast": "4.25%",
+    "previous": "4.00%",
+    "actual": "",
+    "source": "PipAtlas"
+  },
+  {
+    "title": "FOMC Statement",
+    "country": "USD",
+    "date": "2026-12-09T19:00:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "PipAtlas"
   },
   {
     "title": "FOMC Press Conference",
@@ -47,6 +97,16 @@
     "forecast": "",
     "previous": "",
     "actual": "",
+    "source": "FXStreet+PipAtlas"
+  },
+  {
+    "title": "Consumer Price Index (MoM)",
+    "country": "USD",
+    "date": "2026-12-10T13:30:00Z",
+    "impact": "High",
+    "forecast": "-0.1",
+    "previous": "0.4",
+    "actual": "-0.1",
     "source": "FXStreet"
   },
   {
@@ -70,24 +130,44 @@
     "source": "TradingView"
   },
   {
-    "title": "Consumer Price Index (MoM)",
+    "title": "Core CPI m/m",
     "country": "USD",
     "date": "2026-12-10T13:30:00Z",
     "impact": "High",
-    "forecast": "-0.1",
-    "previous": "0.4",
-    "actual": "-0.1",
-    "source": "FXStreet"
+    "forecast": "0.2%",
+    "previous": "0.3%",
+    "actual": "",
+    "source": "PipAtlas"
   },
   {
-    "title": "PPI MoM",
+    "title": "Core CPI y/y",
     "country": "USD",
-    "date": "2026-12-15T13:30:00Z",
+    "date": "2026-12-10T13:30:00Z",
     "impact": "High",
-    "forecast": "-0.1",
-    "previous": "0.3",
+    "forecast": "2.9%",
+    "previous": "2.6%",
     "actual": "",
-    "source": "TradingView"
+    "source": "PipAtlas"
+  },
+  {
+    "title": "CPI m/m",
+    "country": "USD",
+    "date": "2026-12-10T13:30:00Z",
+    "impact": "High",
+    "forecast": "-0.1%",
+    "previous": "0.4%",
+    "actual": "",
+    "source": "PipAtlas"
+  },
+  {
+    "title": "CPI y/y",
+    "country": "USD",
+    "date": "2026-12-10T13:30:00Z",
+    "impact": "High",
+    "forecast": "3.7%",
+    "previous": "3.7%",
+    "actual": "",
+    "source": "PipAtlas"
   },
   {
     "title": "Producer Price Index ex Food & Energy (YoY)",
@@ -100,24 +180,24 @@
     "source": "FXStreet"
   },
   {
-    "title": "Retail Sales MoM",
+    "title": "PPI MoM",
+    "country": "USD",
+    "date": "2026-12-15T13:30:00Z",
+    "impact": "High",
+    "forecast": "-0.2",
+    "previous": "0.3",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Retail Sales (MoM)",
     "country": "USD",
     "date": "2026-12-16T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "0.0",
     "previous": "0.2",
     "actual": "",
     "source": "FXStreet+TradingView"
-  },
-  {
-    "title": "Retail Sales Control Group",
-    "country": "USD",
-    "date": "2026-12-16T13:30:00Z",
-    "impact": "High",
-    "forecast": "",
-    "previous": "0.6",
-    "actual": "",
-    "source": "FXStreet"
   },
   {
     "title": "S&P Global Manufacturing PMI",
@@ -144,7 +224,7 @@
     "country": "USD",
     "date": "2026-12-17T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "1.253",
     "previous": "1.309",
     "actual": "",
     "source": "TradingView"
@@ -154,10 +234,20 @@
     "country": "USD",
     "date": "2026-12-17T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "1.315",
     "previous": "1.295",
     "actual": "",
     "source": "TradingView"
+  },
+  {
+    "title": "Core Personal Consumption Expenditures - Price Index (MoM)",
+    "country": "USD",
+    "date": "2026-12-23T13:30:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "0.3",
+    "actual": "",
+    "source": "FXStreet"
   },
   {
     "title": "Personal Spending MoM",
@@ -208,16 +298,6 @@
     "previous": "0.2",
     "actual": "",
     "source": "TradingView"
-  },
-  {
-    "title": "Core Personal Consumption Expenditures - Price Index (MoM)",
-    "country": "USD",
-    "date": "2026-12-23T13:30:00Z",
-    "impact": "High",
-    "forecast": "",
-    "previous": "0.3",
-    "actual": "",
-    "source": "FXStreet"
   },
   {
     "title": "Average Hourly Earnings (MoM)",
