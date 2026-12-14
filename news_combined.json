@@ -1,23 +1,13 @@
 [
   {
-    "title": "Existing Home Sales",
-    "country": "USD",
-    "date": "2026-12-09T15:00:00Z",
-    "impact": "High",
-    "forecast": "3.65",
-    "previous": "3.72",
-    "actual": "3.49",
-    "source": "TradingView"
-  },
-  {
-    "title": "Interest Rate",
+    "title": "Fed Interest Rate Decision",
     "country": "USD",
     "date": "2026-12-09T19:00:00Z",
     "impact": "High",
     "forecast": "4.25",
-    "previous": "4",
+    "previous": "4.0",
     "actual": "4.25",
-    "source": "FXStreet+TradingView"
+    "source": "FXStreet"
   },
   {
     "title": "Fed Monetary Policy Statement",
@@ -40,6 +30,36 @@
     "source": "FXStreet"
   },
   {
+    "title": "Interest Rate Projections - 1st year",
+    "country": "USD",
+    "date": "2026-12-09T19:00:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "4.1",
+    "actual": "4.6",
+    "source": "FXStreet"
+  },
+  {
+    "title": "Interest Rate Projections - Current",
+    "country": "USD",
+    "date": "2026-12-09T19:00:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "4.1",
+    "actual": "4.1",
+    "source": "FXStreet"
+  },
+  {
+    "title": "Interest Rate Projections - Longer",
+    "country": "USD",
+    "date": "2026-12-09T19:00:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "3.2",
+    "actual": "3.4",
+    "source": "FXStreet"
+  },
+  {
     "title": "FOMC Press Conference",
     "country": "USD",
     "date": "2026-12-09T19:30:00Z",
@@ -48,26 +68,6 @@
     "previous": "",
     "actual": "",
     "source": "FXStreet"
-  },
-  {
-    "title": "Core Inflation Rate MoM",
-    "country": "USD",
-    "date": "2026-12-10T13:30:00Z",
-    "impact": "High",
-    "forecast": "0.2",
-    "previous": "0.3",
-    "actual": "0.2",
-    "source": "TradingView"
-  },
-  {
-    "title": "Inflation Rate YoY",
-    "country": "USD",
-    "date": "2026-12-10T13:30:00Z",
-    "impact": "High",
-    "forecast": "3.7",
-    "previous": "3.7",
-    "actual": "3.7",
-    "source": "TradingView"
   },
   {
     "title": "Consumer Price Index (MoM)",
@@ -94,7 +94,7 @@
     "country": "USD",
     "date": "2026-12-15T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "5.1",
     "previous": "5.0",
     "actual": "",
     "source": "FXStreet"
@@ -277,7 +277,17 @@
     "forecast": "",
     "previous": "55.4",
     "actual": "",
-    "source": "FXStreet"
+    "source": "FXStreet+TradingView"
+  },
+  {
+    "title": "JOLTs Job Openings",
+    "country": "USD",
+    "date": "2027-01-05T15:00:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "7.739",
+    "actual": "",
+    "source": "TradingView"
   },
   {
     "title": "ADP Employment Change",
@@ -297,7 +307,7 @@
     "forecast": "",
     "previous": "55.8",
     "actual": "",
-    "source": "FXStreet"
+    "source": "FXStreet+TradingView"
   },
   {
     "title": "FOMC Minutes",
@@ -310,14 +320,34 @@
     "source": "FXStreet"
   },
   {
-    "title": "Michigan Consumer Sentiment Index",
+    "title": "Non Farm Payrolls",
+    "country": "USD",
+    "date": "2027-01-08T13:30:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "-6",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Unemployment Rate",
+    "country": "USD",
+    "date": "2027-01-08T13:30:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "4",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Michigan Consumer Sentiment Prel",
     "country": "USD",
     "date": "2027-01-08T15:00:00Z",
     "impact": "High",
     "forecast": "",
-    "previous": "",
+    "previous": "55.7",
     "actual": "",
-    "source": "FXStreet"
+    "source": "FXStreet+TradingView"
   },
   {
     "title": "Producer Price Index ex Food & Energy (YoY)",
@@ -483,6 +513,16 @@
     "title": "Consumer Price Index (MoM)",
     "country": "USD",
     "date": "2027-02-11T13:30:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "FXStreet"
+  },
+  {
+    "title": "Producer Price Index ex Food & Energy (YoY)",
+    "country": "USD",
+    "date": "2027-02-12T13:30:00Z",
     "impact": "High",
     "forecast": "",
     "previous": "",
