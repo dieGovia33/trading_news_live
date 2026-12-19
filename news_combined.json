@@ -114,7 +114,7 @@
     "country": "USD",
     "date": "2026-12-23T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "0.3",
     "previous": "0.3",
     "actual": "",
     "source": "TradingView"
@@ -134,7 +134,7 @@
     "country": "USD",
     "date": "2026-12-23T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "0.3",
     "previous": "0.7",
     "actual": "",
     "source": "TradingView"
@@ -154,7 +154,7 @@
     "country": "USD",
     "date": "2026-12-23T13:30:00Z",
     "impact": "High",
-    "forecast": "-0.3",
+    "forecast": "-0.5",
     "previous": "0.2",
     "actual": "",
     "source": "TradingView"
@@ -164,7 +164,7 @@
     "country": "USD",
     "date": "2026-12-23T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "0.2",
     "previous": "0.3",
     "actual": "",
     "source": "FXStreet"
@@ -194,7 +194,7 @@
     "country": "USD",
     "date": "2027-01-05T15:00:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "55.1",
     "previous": "55.4",
     "actual": "",
     "source": "TradingView"
@@ -234,7 +234,7 @@
     "country": "USD",
     "date": "2027-01-07T15:00:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "55.3",
     "previous": "55.8",
     "actual": "",
     "source": "TradingView"
@@ -244,7 +244,7 @@
     "country": "USD",
     "date": "2027-01-08T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "75",
     "previous": "-6",
     "actual": "",
     "source": "FXStreet+TradingView"
@@ -254,7 +254,7 @@
     "country": "USD",
     "date": "2027-01-08T13:30:00Z",
     "impact": "High",
-    "forecast": "",
+    "forecast": "4.1",
     "previous": "4",
     "actual": "",
     "source": "TradingView"
