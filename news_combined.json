@@ -1,52 +1,12 @@
 [
   {
-    "title": "Retail Sales (MoM)",
-    "country": "USD",
-    "date": "2026-12-16T13:30:00Z",
-    "impact": "High",
-    "forecast": "0.0",
-    "previous": "0.2",
-    "actual": "0.0",
-    "source": "FXStreet"
-  },
-  {
-    "title": "S&P Global Manufacturing PMI",
-    "country": "USD",
-    "date": "2026-12-16T14:45:00Z",
-    "impact": "High",
-    "forecast": "54.0",
-    "previous": "53.8",
-    "actual": "52.2",
-    "source": "FXStreet"
-  },
-  {
-    "title": "S&P Global Services PMI",
-    "country": "USD",
-    "date": "2026-12-16T14:45:00Z",
-    "impact": "High",
-    "forecast": "54.5",
-    "previous": "53.8",
-    "actual": "51.7",
-    "source": "FXStreet"
-  },
-  {
-    "title": "Core Personal Consumption Expenditures - Price Index (MoM)",
-    "country": "USD",
-    "date": "2026-12-23T13:30:00Z",
-    "impact": "High",
-    "forecast": "0.2",
-    "previous": "0.3",
-    "actual": "",
-    "source": "FXStreet"
-  },
-  {
     "title": "Personal Spending MoM",
     "country": "USD",
     "date": "2026-12-23T13:30:00Z",
     "impact": "High",
     "forecast": "0.3",
-    "previous": "0.3",
-    "actual": "",
+    "previous": "0.2",
+    "actual": "0.4",
     "source": "TradingView"
   },
   {
@@ -56,7 +16,7 @@
     "impact": "High",
     "forecast": "0.2",
     "previous": "0.3",
-    "actual": "",
+    "actual": "0.2",
     "source": "PipAtlas+TradingView"
   },
   {
@@ -65,8 +25,8 @@
     "date": "2026-12-23T13:30:00Z",
     "impact": "High",
     "forecast": "0.3",
-    "previous": "0.7",
-    "actual": "",
+    "previous": "0.8",
+    "actual": "0.3",
     "source": "TradingView"
   },
   {
@@ -76,7 +36,7 @@
     "impact": "High",
     "forecast": "4.3",
     "previous": "2.2",
-    "actual": "",
+    "actual": "4.3",
     "source": "TradingView"
   },
   {
@@ -86,8 +46,18 @@
     "impact": "High",
     "forecast": "-0.6",
     "previous": "0.2",
-    "actual": "",
+    "actual": "-1.6",
     "source": "TradingView"
+  },
+  {
+    "title": "Core Personal Consumption Expenditures - Price Index (MoM)",
+    "country": "USD",
+    "date": "2026-12-23T13:30:00Z",
+    "impact": "High",
+    "forecast": "0.2",
+    "previous": "0.3",
+    "actual": "0.2",
+    "source": "FXStreet"
   },
   {
     "title": "Final GDP q/q",
@@ -110,6 +80,16 @@
     "source": "PipAtlas"
   },
   {
+    "title": "JOLTs Job Openings",
+    "country": "USD",
+    "date": "2027-01-05T15:00:00Z",
+    "impact": "High",
+    "forecast": "7.75",
+    "previous": "7.739",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
     "title": "ISM Manufacturing PMI",
     "country": "USD",
     "date": "2027-01-05T15:00:00Z",
@@ -118,16 +98,6 @@
     "previous": "55.4",
     "actual": "",
     "source": "FXStreet+TradingView"
-  },
-  {
-    "title": "JOLTs Job Openings",
-    "country": "USD",
-    "date": "2027-01-05T15:00:00Z",
-    "impact": "High",
-    "forecast": "7.8",
-    "previous": "7.739",
-    "actual": "",
-    "source": "TradingView"
   },
   {
     "title": "ADP Employment Change",
@@ -160,21 +130,11 @@
     "source": "FXStreet+TradingView"
   },
   {
-    "title": "Average Hourly Earnings (MoM)",
-    "country": "USD",
-    "date": "2027-01-08T13:30:00Z",
-    "impact": "High",
-    "forecast": "",
-    "previous": "0.2",
-    "actual": "",
-    "source": "FXStreet"
-  },
-  {
     "title": "Non Farm Payrolls",
     "country": "USD",
     "date": "2027-01-08T13:30:00Z",
     "impact": "High",
-    "forecast": "63",
+    "forecast": "70",
     "previous": "-6",
     "actual": "",
     "source": "FXStreet+TradingView"
@@ -190,12 +150,22 @@
     "source": "TradingView"
   },
   {
-    "title": "Michigan Consumer Sentiment Index",
+    "title": "Average Hourly Earnings (MoM)",
+    "country": "USD",
+    "date": "2027-01-08T13:30:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "0.2",
+    "actual": "",
+    "source": "FXStreet"
+  },
+  {
+    "title": "Michigan Consumer Sentiment Prel",
     "country": "USD",
     "date": "2027-01-08T15:00:00Z",
     "impact": "High",
-    "forecast": "",
-    "previous": "56.4",
+    "forecast": "56.5",
+    "previous": "55.7",
     "actual": "",
     "source": "FXStreet+TradingView"
   },
@@ -208,16 +178,6 @@
     "previous": "3.49",
     "actual": "",
     "source": "TradingView"
-  },
-  {
-    "title": "Producer Price Index ex Food & Energy (YoY)",
-    "country": "USD",
-    "date": "2027-01-13T13:30:00Z",
-    "impact": "High",
-    "forecast": "",
-    "previous": "4.9",
-    "actual": "",
-    "source": "FXStreet"
   },
   {
     "title": "Core Inflation Rate MoM",
@@ -240,12 +200,12 @@
     "source": "TradingView"
   },
   {
-    "title": "Consumer Price Index (MoM)",
+    "title": "Producer Price Index ex Food & Energy (YoY)",
     "country": "USD",
-    "date": "2027-01-14T13:30:00Z",
+    "date": "2027-01-13T13:30:00Z",
     "impact": "High",
     "forecast": "",
-    "previous": "-0.1",
+    "previous": "4.9",
     "actual": "",
     "source": "FXStreet"
   },
@@ -260,14 +220,34 @@
     "source": "TradingView"
   },
   {
-    "title": "Retail Sales (MoM)",
+    "title": "Consumer Price Index (MoM)",
+    "country": "USD",
+    "date": "2027-01-14T13:30:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "-0.1",
+    "actual": "",
+    "source": "FXStreet"
+  },
+  {
+    "title": "Retail Sales MoM",
     "country": "USD",
     "date": "2027-01-15T13:30:00Z",
     "impact": "High",
     "forecast": "",
-    "previous": "0.0",
+    "previous": "0",
     "actual": "",
     "source": "FXStreet+TradingView"
+  },
+  {
+    "title": "Retail Sales Control Group",
+    "country": "USD",
+    "date": "2027-01-15T13:30:00Z",
+    "impact": "High",
+    "forecast": "",
+    "previous": "0.7",
+    "actual": "",
+    "source": "FXStreet"
   },
   {
     "title": "S&P Global Manufacturing PMI",
@@ -325,7 +305,7 @@
     "date": "2027-01-28T13:30:00Z",
     "impact": "High",
     "forecast": "",
-    "previous": "",
+    "previous": "4.3",
     "actual": "",
     "source": "FXStreet"
   },
@@ -335,7 +315,7 @@
     "date": "2027-01-28T13:30:00Z",
     "impact": "High",
     "forecast": "",
-    "previous": "",
+    "previous": "2.0",
     "actual": "",
     "source": "FXStreet"
   },
@@ -345,7 +325,7 @@
     "date": "2027-01-29T13:30:00Z",
     "impact": "High",
     "forecast": "",
-    "previous": "",
+    "previous": "0.2",
     "actual": "",
     "source": "FXStreet"
   },
