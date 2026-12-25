@@ -124,7 +124,7 @@
     "country": "USD",
     "date": "2027-01-07T15:00:00Z",
     "impact": "High",
-    "forecast": "55.2",
+    "forecast": "55.3",
     "previous": "55.8",
     "actual": "",
     "source": "FXStreet+TradingView"
@@ -164,7 +164,7 @@
     "country": "USD",
     "date": "2027-01-08T15:00:00Z",
     "impact": "High",
-    "forecast": "56.5",
+    "forecast": "55.8",
     "previous": "55.7",
     "actual": "",
     "source": "FXStreet+TradingView"
